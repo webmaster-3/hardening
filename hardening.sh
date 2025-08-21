@@ -22,10 +22,10 @@ warn(){ printf '[WARN] %s\n' "$*"; }
 err(){ printf '[ERR] %s\n' "$*" >&2; }
 
 # Defaults seguros
-: "${SSH_PORT:=22}"
+: "${SSH_PORT:=2222}"
 : "${ALLOW_SSH_FROM:=any}"
 : "${HARDEN_MYSQL:=true}"
-: "${FORCE_DISABLE_PASSWORD:=false}"
+: "${FORCE_DISABLE_PASSWORD:=true}"
 : "${KEEP_OLD_SSH_PORT_TEMP:=false}"
 
 # Validar puerto
@@ -38,7 +38,17 @@ fi
 log "Actualizando paquetes e instalando dependencias…"
 sudo apt-get update -y
 sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
-sudo apt-get install -y openssh-server ufw fail2ban unattended-upgrades
+sudo apt-get install -y openssh-server ufw fail2ban unattended-upgrades needrestart
+
+# needrestart: reinicio automático de servicios
+log "Configurando needrestart (auto-restart de servicios)…"
+NEEDRESTART_CONF="/etc/needrestart/needrestart.conf"
+if grep -q '^\$nrconf{restart}' "$NEEDRESTART_CONF" 2>/dev/null; then
+  sudo sed -i "s/^\$nrconf{restart}.*/\$nrconf{restart} = 'a';/" "$NEEDRESTART_CONF"
+else
+  echo "\$nrconf{restart} = 'a';" | sudo tee -a "$NEEDRESTART_CONF" >/dev/null
+fi
+
 
 # Endurecer permisos ~/.ssh (evita lockout por permisos laxos)
 if [[ -d "$HOME/.ssh" ]]; then chmod 700 "$HOME/.ssh" 2>/dev/null || true; fi
